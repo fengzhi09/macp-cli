@@ -1,0 +1,4 @@
+/node_modules/
+/scripts/orca-vm/docker-state.json
+/scripts/orca-vm/docker-state.json.tmp*
+/scripts/orca-vm/.docker-state.json.tmp*
