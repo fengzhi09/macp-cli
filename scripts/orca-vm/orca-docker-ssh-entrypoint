@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "$#" -eq 0 ]; then
+  set -- /usr/sbin/sshd -D -e
+fi
+
+is_sshd_cmd() {
+  case "${1:-}" in
+    sshd|/usr/sbin/sshd) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+if is_sshd_cmd "$1"; then
+  if [ "$(id -u)" -ne 0 ]; then
+    echo "错误：启动 sshd 入口必须以 root 身份运行。" >&2
+    exit 1
+  fi
+
+  mkdir -p /run/sshd
+  chmod 0755 /run/sshd
+  chown root:root /run/sshd
+
+  install -d -m 700 -o node -g node /home/node/.ssh
+  auth_keys="/home/node/.ssh/authorized_keys"
+
+  if [ -n "${ORCA_SSH_PUBLIC_KEY:-}" ]; then
+    pubkey="${ORCA_SSH_PUBLIC_KEY%$'\r'}"
+    case "$pubkey" in
+      *$'\n'*|*$'\r'*)
+        echo "错误：ORCA_SSH_PUBLIC_KEY 仅允许单行公钥。" >&2
+        exit 1
+        ;;
+      "ssh-ed25519 "*|"ssh-rsa "*|"ecdsa-sha2-"*|"sk-ssh-ed25519@openssh.com "*|"sk-ecdsa-sha2-nistp256@openssh.com "*)
+        ;;
+      *)
+        echo "错误：ORCA_SSH_PUBLIC_KEY 格式无效，必须为标准 OpenSSH 公钥。" >&2
+        exit 1
+        ;;
+    esac
+    umask 077
+    printf '%s\n' "$pubkey" > "$auth_keys"
+    chown node:node "$auth_keys"
+    chmod 0600 "$auth_keys"
+    unset ORCA_SSH_PUBLIC_KEY
+  elif [ ! -s "$auth_keys" ]; then
+    echo "错误：未提供 ORCA_SSH_PUBLIC_KEY，且 ${auth_keys} 不存在或为空。" >&2
+    exit 1
+  else
+    chown node:node "$auth_keys"
+    chmod 0600 "$auth_keys"
+  fi
+
+  if ! compgen -G '/etc/ssh/ssh_host_*_key' >/dev/null; then
+    ssh-keygen -A >&2
+  fi
+fi
+
+exec "$@"

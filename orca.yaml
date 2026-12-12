@@ -1,0 +1,16 @@
+scripts:
+  setup: ./scripts/orca-vm/setup.sh
+
+environmentRecipes:
+  - id: macp-cli
+    name: macp-cli (Docker SSH)
+    create: ./scripts/orca-vm/docker.sh create
+    destroy: ./scripts/orca-vm/docker.sh destroy
+    suspend: ./scripts/orca-vm/docker.sh suspend
+    resume: ./scripts/orca-vm/docker.sh resume
+    passEnv:
+      - MACP_SSH_IDENTITY
+      - GH_TOKEN
+      - GITHUB_TOKEN
+      - GH_CONFIG_DIR
+      - DOCKER_CONFIG
